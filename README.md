@@ -14,6 +14,11 @@ Play: https://sammypars.github.io/Krillion/
 - **Pass & Play**: 2–6 players on one device, secret answers, identical answers wash out.
 - **Challenge a friend**: the seven prompts travel inside the link (`#c=…`), so a friend dives the same set and compares.
 - **Practice packs**: replay any topic.
+- **Dive archive**: play any past daily you missed (from the archive card, or tap a dotted day in your history calendar). Archive dives fill your logbook and history but don't count toward streaks or the leaderboard.
+- **Logbook & diver ranks**: every answer you find in any mode is logged once and earns XP by tier (10–100). Eleven ranks, Snorkeler → One in a Krillion, with a rank-up celebration.
+- **Krill Tank**: a collection of every prompt's One in a Krillion answer, with per-prompt completion.
+- **Answer vault**: tap any prompt (in a reveal, a summary, or the Krill Tank) to see what you've logged per tier, with an optional "reveal every answer".
+- **Installable**: a web app manifest and offline service worker (`sw.js`), so it can go on a phone home screen and play without signal. Bump `CACHE` in `sw.js` when shipping changes if you want them to land on the first reload.
 - History, streaks, calendar, dive profiles, 16 badges and mode bests live in the browser (localStorage).
 - Leaderboards, live "how others answered" stats and missing-answer suggestions live in Supabase.
 
@@ -22,6 +27,8 @@ Play: https://sammypars.github.io/Krillion/
 - `js/prompts-a.js`, `js/prompts-b.js`, `js/prompts-c.js` — the answer bank (85 prompts, ~12,500 answers; part C is the niche pack)
 - `js/bank.js` — answer matching (accents, plurals, typos) and daily prompt selection
 - `js/app.js` — daily/endless/practice flow, screens, history, badges, leaderboards, dive profile and share card
+- `js/logbook.js` — logbook, ranks/XP, Krill Tank, answer vault, dive archive
+- `sw.js`, `manifest.webmanifest`, `assets/icon-*.png` — install and offline
 - `js/modes.js` — Sonar Sweep, Blitz, Abyss, Pass & Play, Challenge
 - `js/fx.js` — ocean scene (krill, whale, manta, jellies, anglerfish, vents), particles, sounding line, synthesized sound
 - `js/net.js`, `js/config.js` — Supabase client and settings

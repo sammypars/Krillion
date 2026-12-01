@@ -167,7 +167,8 @@
   function cabLabel() {
     const el = document.getElementById('cabLabel'); if (!el) return;
     const m = run && run.mode;
-    el.textContent = m && CAB[m] ? CAB[m] + (run.cat ? ' · ' + String(run.cat).toUpperCase() : '') : `DAILY · ${today()} UTC`;
+    el.textContent = m && CAB[m] ? CAB[m] + (run.cat ? ' · ' + String(run.cat).toUpperCase() : '')
+      : run && run.day && run.day !== today() ? `ARCHIVE · DIVE #${diveNo(run.day)}` : `DAILY · ${today()} UTC`;
   }
   function paintMute() { const b = document.getElementById('muteBtn'); if (b) { b.textContent = S.settings.sound ? 'MUTE' : 'UNMUTE'; b.setAttribute('aria-pressed', String(!S.settings.sound)); } }
   function screen(html, cls = '') {
@@ -183,11 +184,13 @@
   function stats() {
     const days = doneDays();
     const scores = days.map((d) => S.daily[d].score);
+    // Archive dives (played after the day was over) don't build streaks.
+    const live = (d) => S.daily[d] && S.daily[d].status === 'done' && !S.daily[d].archive;
     let streak = 0, cur = today();
-    if (!(S.daily[cur] && S.daily[cur].status === 'done')) cur = addDays(cur, -1);
-    while (S.daily[cur] && S.daily[cur].status === 'done') { streak++; cur = addDays(cur, -1); }
+    if (!live(cur)) cur = addDays(cur, -1);
+    while (live(cur)) { streak++; cur = addDays(cur, -1); }
     let best = 0, run = 0, prev = null;
-    for (const d of days) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+    for (const d of days.filter(live)) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; }
     const dist = { p: 0, c: 0, s: 0, r: 0, d: 0, k: 0, x: 0 };
     for (const d of days) for (const r of S.daily[d].results) dist[r.tier || 'x']++;
     return {
@@ -250,6 +253,7 @@
   document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.open;
     if (k === 'help') showHelp(); else if (k === 'board') showBoard(); else if (k === 'history') showHistory(); else if (k === 'settings') showSettings();
+    else if (k === 'logbook' && window.KLog) window.KLog.open();
   }));
   $('#homeBtn').addEventListener('click', () => { if (!run || run.phase !== 'ask' || confirmLeave()) home(); });
   function confirmLeave() { return window.confirm('Leave this dive? Your progress is saved and you can resume it later.'); }
@@ -299,6 +303,7 @@
     screen(`
       <div class="home-hero">${hero}</div>
       ${challengeBanner()}
+      ${window.KLog ? window.KLog.homePanel() : ''}
       <h2 class="section-title">More ways to dive</h2>
       <div class="modes">${allModes().map((m, i) => `<button class="mode mode-${m.id}" data-mode="${m.id}" style="--i:${i}">
           <span class="mode-art" aria-hidden="true">${m.art || ''}</span>
@@ -325,6 +330,7 @@
     const ch = $('#playChallenge'); if (ch) ch.onclick = () => window.KModes.challenge.play(pendingChallenge);
     const chx = $('#dismissChallenge'); if (chx) chx.onclick = () => { pendingChallenge = null; history.replaceState(null, '', location.pathname); home(); };
     const bs = $('#badgeStrip'); if (bs) bs.onclick = showHistory;
+    if (window.KLog) window.KLog.bindStrip();
     const hb = app.querySelector('[data-hist]'); if (hb) hb.onclick = showHistory;
     app.querySelector('[data-board]').onclick = () => showBoard();
     clearInterval(clockTimer);
@@ -352,13 +358,14 @@
   let timerId = null;
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
 
-  function startDaily() {
-    const d = today();
+  function startDaily(day) {
+    const d = typeof day === 'string' && day >= C.launchDay && day <= today() ? day : today();
     let rec = S.daily[d];
     if (rec && rec.status === 'done') return summary(d);
     const ps = B.dailyPrompts(dayIndex(d));
     if (!rec) {
       rec = S.daily[d] = { status: 'playing', results: [], remaining: C.roundSeconds, tried: [], score: 0, prompts: ps.map((p) => p.id) };
+      if (d !== today()) rec.archive = true;
       save();
     }
     FX.sfx.start();
@@ -509,6 +516,8 @@
 
     const last = rec.results.length >= run.prompts.length;
     const tc = hit ? 'tc-' + hit.tier : 'tc-x';
+    const LG = window.KLog;
+    const fresh = hit && LG && LG.last && LG.last.pid === p.id && LG.last.id === hit.id && LG.last.fresh;
     const deeper = B.deeperExamples(p, hit ? hit.tier : null, 4);
     const sample = hit ? [] : B.shuffle(p.byTier.p, Math.random).slice(0, 2);
     stage.innerHTML = `
@@ -516,7 +525,7 @@
         <p class="prompt-cat">${esc(p.q)}</p>
         ${hit ? `<span class="tier-badge"><span class="em">${T[hit.tier].emoji}</span>${esc(T[hit.tier].name)}</span>
           <h2 class="reveal-answer" aria-label="${esc(hit.display)}">${letters(hit.display)}</h2>
-          <p class="reveal-pts">+${T[hit.tier].pts} points, ${T[hit.tier].pts * 4} m deeper</p>
+          <p class="reveal-pts">+${T[hit.tier].pts} points, ${T[hit.tier].pts * 4} m deeper${fresh ? ` <span class="new-tag">New in your logbook +${T[hit.tier].pts} XP</span>` : ''}</p>
           <p class="reveal-blurb">${esc(T[hit.tier].blurb)}</p>`
         : `<span class="tier-badge"><span class="em">${B.MISS_EMOJI}</span>Out of air</span>
           <h2 class="reveal-answer">No answer counted.</h2>
@@ -528,8 +537,10 @@
           ${result.tried.length ? `<div><h4>Think a rejected guess should count?</h4><div class="chips">${result.tried.map((t, i) => `<button class="chip" data-suggest="${i}">Suggest “${esc(t)}”</button>`).join('')}</div></div>` : ''}
         </div>
         <div class="reveal-actions"><button class="btn ${last ? 'krill' : ''}" id="nextBtn">${last ? 'See your dive' : 'Next prompt'}</button>
+          ${LG ? '<button class="btn ghost small" id="vaultBtn">Answer vault</button>' : ''}
           <span class="faint" style="font-size:14px">or press Enter</span></div>
       </div>`;
+    const vb = $('#vaultBtn'); if (vb) vb.onclick = () => LG.vault(p.id, { hl: hit ? hit.id : null });
     app.querySelectorAll('[data-suggest]').forEach((b) => b.onclick = async () => {
       const t = result.tried[Number(b.dataset.suggest)];
       b.disabled = true; b.textContent = `Sent “${t}”`;
@@ -585,7 +596,7 @@
 
   async function submitDaily(day) {
     const rec = S.daily[day];
-    if (!rec || rec.submitted || rec.status !== 'done') return;
+    if (!rec || rec.submitted || rec.archive || rec.status !== 'done') return;
     if (day < addDays(today(), -1)) return;
     const pl = await ensurePlayer();
     if (!pl) return;
@@ -612,7 +623,7 @@
       const p = B.byId[r.pid] || prompts.find((x) => x.id === r.pid);
       if (!p) return '';
       return `<li class="${r.tier ? 'tc-' + r.tier : 'tc-x'}"><span class="em">${emojiOf(r)}</span>
-        <div><div class="q">${esc(p.q)}</div>
+        <div><div class="q">${window.KLog ? `<button class="linkish q-vault" data-vault="${esc(p.id)}" data-hl="${esc(r.key || '')}" title="Open this prompt’s answer vault">${esc(p.q)}</button>` : esc(p.q)}</div>
           <div class="a ${r.tier ? '' : 'miss'}">${r.tier ? esc(r.answer) : 'Out of air'}${r.tier ? ` <span class="faint" style="font:400 14px var(--body)">${esc(T[r.tier].name)}</span>` : ''}</div>
           ${p.krill ? `<div class="k">One in a Krillion: <b>${esc(p.krill.display)}</b></div>` : ''}</div>
         <span class="pts">${r.pts ? '+' + r.pts : '0'}</span></li>`;
@@ -628,7 +639,7 @@
     FX.setDepth(depth);
     screen(`
       <div class="sum-hero">
-        <p class="dive-no">Dive #${diveNo(day)}, ${niceDate(day)}</p>
+        <p class="dive-no">${rec.archive ? 'Archive dive' : 'Dive'} #${diveNo(day)}, ${niceDate(day)}</p>
         <h1 class="sum-depth"><span id="countUp">${fresh ? 0 : fmt(depth)}</span><small>m</small></h1>
         <p class="sum-band">You reached the <span>${esc(b.name)}</span>.</p>
         <p class="sum-emoji" aria-label="Round results">${rec.results.map(emojiOf).join('')}</p>
@@ -637,6 +648,7 @@
           <button class="btn krill" id="shareBtn">Share your dive</button>
           <button class="btn ghost" id="imgBtn">Save dive card</button>
           <button class="btn ghost" id="endlessBtn">Keep diving in Endless</button>
+          ${window.KLog ? '<button class="btn ghost" id="logBtn">Open your logbook</button>' : ''}
         </div>
       </div>
       <div class="panel profile-panel"><div class="panel-head"><h3>Dive profile</h3><span class="faint">like a dive computer log</span></div>${profileSvg(rec.results, { anim: fresh })}</div>
@@ -649,6 +661,7 @@
     $('#shareBtn').onclick = () => share(day);
     $('#imgBtn').onclick = () => shareImage(`Dive #${diveNo(day)}`, depth, rec.results, `The ${b.name}`);
     $('#endlessBtn').onclick = startEndless;
+    const lb = $('#logBtn'); if (lb) lb.onclick = () => window.KLog.open();
     $('#allBoards').onclick = () => showBoard('daily', day);
     clearInterval(clockTimer);
     clockTimer = setInterval(() => { const c = $('#clock'); if (c) c.textContent = untilReset(); else clearInterval(clockTimer); }, 1000);
@@ -923,7 +936,8 @@
       const d = addDays(startDay, i);
       const r = S.daily[d];
       const done = r && r.status === 'done';
-      cells.push(`<span ${done ? `data-b="${d}" style="background:${bandColor(depthOf(r.score))}" title="${niceDate(d)}: ${fmt(depthOf(r.score))} m"` : `title="${d > t ? '' : niceDate(d)}"`} class="${d === t ? 'today' : ''}" ${d > t ? 'style="opacity:.25"' : ''}></span>`);
+      const canPlay = !done && d < t && d >= C.launchDay;
+      cells.push(`<span ${done ? `data-b="${d}" style="background:${bandColor(depthOf(r.score))}" title="${niceDate(d)}: ${fmt(depthOf(r.score))} m"` : canPlay ? `data-play="${d}" title="${niceDate(d)}: missed. Click to dive it from the archive."` : `title="${d > t ? '' : niceDate(d)}"`} class="${d === t ? 'today' : ''} ${canPlay ? 'missed' : ''}" ${d > t ? 'style="opacity:.25"' : ''}></span>`);
     }
     openModal('Your history', `
       <div class="stats-row" style="margin-bottom:18px">
@@ -932,7 +946,7 @@
         <div class="stat"><b>${fmt(st.bestDepth)}</b><span>best metres</span></div>
         <div class="stat"><b>${fmt(st.avgDepth)}</b><span>average metres</span></div>
       </div>
-      <h3 style="font-size:18px">Last ten weeks</h3>
+      <h3 style="font-size:18px">Last ten weeks <span class="faint" style="font-weight:400;font-size:14px">· dotted days are missed dives you can still play</span></h3>
       <div class="cal">${cells.join('')}</div>
       <div class="cal-legend">${B.BANDS.map((b) => `<span><i style="background:${bandColor(b.min)}"></i>${b.name}</span>`).join('')}</div>
       <h3 style="font-size:18px;margin-top:22px">Where your answers land</h3>
@@ -947,11 +961,12 @@
       ${days.length ? `<ul class="past">${days.map((d) => `<li><button data-day="${d}"><span>#${diveNo(d)} <span class="faint">${niceDate(d)}</span></span><span class="e">${S.daily[d].results.map(emojiOf).join('')}</span><b class="num">${fmt(depthOf(S.daily[d].score))} m</b></button></li>`).join('')}</ul>` : '<p class="empty">No dives yet. Today’s is waiting.</p>'}
     `);
     modal.querySelectorAll('[data-day],[data-b]').forEach((el) => el.onclick = () => pastDive(el.dataset.day || el.dataset.b));
+    modal.querySelectorAll('[data-play]').forEach((el) => el.onclick = () => { closeModal(); startDaily(el.dataset.play); });
   }
   function pastDive(d) {
     const rec = S.daily[d];
     openModal(`Dive #${diveNo(d)}`, `
-      <p class="muted">${niceDate(d)}. ${fmt(depthOf(rec.score))} m, the ${esc(B.band(depthOf(rec.score)).name)}.</p>
+      <p class="muted">${niceDate(d)}${rec.archive ? ' (played from the archive)' : ''}. ${fmt(depthOf(rec.score))} m, the ${esc(B.band(depthOf(rec.score)).name)}.</p>
       <p class="sum-emoji" style="font-size:24px">${rec.results.map(emojiOf).join('')}</p>
       ${roundsList(rec.results, [])}
       <div class="reveal-actions"><button class="btn ghost small" id="backHist">Back to history</button><button class="btn ghost small" id="boardDay">Leaderboard for this day</button></div>`);
@@ -968,7 +983,7 @@
         <label class="switch"><span>Sound<small>Soft sonar pings for answers and the timer.</small></span><input type="checkbox" id="sndToggle" ${S.settings.sound ? 'checked' : ''}></label>
       </div>
       <h3 style="font-size:18px;margin-top:22px">Your data</h3>
-      <p class="muted" style="font-size:15px">History lives in this browser. Clearing it removes your stats and streak here; leaderboard entries stay.</p>
+      <p class="muted" style="font-size:15px">History lives in this browser. Clearing it removes your stats, streak and logbook here; leaderboard entries stay.</p>
       <div class="reveal-actions"><button class="btn ghost small" id="wipe">Clear history on this device</button></div>`);
     $('#sndToggle').onchange = (e) => { S.settings.sound = e.target.checked; FX.sound.on = e.target.checked; save(); paintMute(); if (e.target.checked) FX.sfx.hit('s'); };
     $('#renameForm').onsubmit = async (e) => {
@@ -985,7 +1000,7 @@
     $('#wipe').onclick = () => {
       if (!window.confirm('Clear all Krillion history on this device?')) return;
       const keep = { player: S.player, settings: S.settings, seenHelp: true };
-      S = load(); Object.assign(S, keep, { daily: {}, endless: { best: 0, runs: [] }, practice: { played: 0 } }); save();
+      S = load(); Object.assign(S, keep, { daily: {}, endless: { best: 0, runs: [] }, practice: { played: 0 }, log: { v: 1, found: {}, xp: 0 } }); save();
       closeModal(); home();
     };
   }
@@ -1002,6 +1017,9 @@
   const BUILTIN = [
     { id: 'endless', title: 'Endless', blurb: 'One tank of air. Rare answers refill it. Go until you run dry.', how: `starts you with a ${C.endlessAir}-second tank. Every answer that counts refills it, rarer ones by more.`,
       art: '♾️', start: () => startEndless(), best: () => (S.endless.best ? `Best ${fmt(S.endless.best)} pts` : '') },
+    { id: 'archive', title: 'Dive archive', blurb: 'Missed a day? Every past daily dive is still down there.', how: 'lets you play any past daily dive you missed. Archive dives fill your logbook but skip the streak and leaderboard.',
+      art: '<svg viewBox="0 0 64 64"><rect x="10" y="14" width="44" height="40" rx="6"/><path d="M10 26h44M22 8v10M42 8v10"/><circle cx="24" cy="38" r="3" class="dot"/><path d="M34 38h10M20 46h24"/></svg>', start: () => window.KLog && window.KLog.archive(),
+      best: () => { const n = Object.values(S.daily).filter((r) => r.archive && r.status === 'done').length; return n ? `${n} caught up` : ''; } },
     { id: 'packs', title: 'Practice packs', blurb: 'Pick a topic and dive as often as you like. No leaderboard.', how: 'lets you replay any single topic as often as you like.', art: '🎒', start: () => packs() },
   ];
   window.KModes = window.KModes || {};
@@ -1034,7 +1052,17 @@
     get S() { return S; }, save, screen, toast, esc, fmt, words, letters, closeCall, vibrate, ripple, shake, award, checkNiche, zoneCard,
     openModal, closeModal, home, stopTimer, setTimer: (id) => { timerId = id; }, ensurePlayer, profileSvg, shareImage, countUp, depthOf, emojiOf,
     roundsList, today, SITE, nextRound, setRun: (r) => { run = r; }, getRun: () => run, boardRow,
+    addDays, diveNo, niceDate, summary, startDaily,
   };
+  // Any prompt title in a round list opens that prompt's answer vault.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.q-vault');
+    if (b && window.KLog) { e.preventDefault(); window.KLog.vault(b.dataset.vault, { hl: b.dataset.hl || null }); }
+  });
+  // Installable, offline-capable app.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
   window.Krillion = { state: () => S, home };
   paintMute();
   document.getElementById('muteBtn').onclick = () => { S.settings.sound = !S.settings.sound; FX.sound.on = S.settings.sound; save(); paintMute(); if (S.settings.sound) FX.sfx.tick(); };
