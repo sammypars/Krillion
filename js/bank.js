@@ -243,7 +243,52 @@
     return a;
   }
   // Days already played keep the prompts they launched with, even as the bank grows.
-  const PINNED = { 0: ['element', 'tree', 'collective', 'cat', 'boardgame', 'nut', 'unit'] };
+  // Pinned through dive #43 (2026-12-02), when the 30-prompt expansion landed.
+  const PINNED = {
+    0: ['element', 'tree', 'collective', 'cat', 'boardgame', 'nut', 'unit'],
+    1: ['cheese', 'dance', 'horsebreed', 'wonder', 'color', 'unit', 'cloud'],
+    2: ['pasta', 'pixar', 'bird', 'river', 'punctuation', 'dinosaur', 'castle'],
+    3: ['dessert', 'shoe', 'reptile', 'mountain', 'drunk', 'shakespeare', 'tree'],
+    4: ['sandwich', 'boardgame', 'ocean', 'uscapital', 'bone', 'yoga', 'shape'],
+    5: ['breakfast', 'president', 'dog', 'knot', 'currency', 'beatles', 'gem'],
+    6: ['beerstyle', 'disney', 'planetmoon', 'olympics-host', 'fabric', 'insect', 'cryptid'],
+    7: ['spice', 'console', 'country', 'painter', 'flower', 'constellation', 'sport'],
+    8: ['cocktail', 'carbrand', 'ology', 'fish', 'chessopening', 'oregon', 'instrumentgenre'],
+    9: ['sauce', 'cardgame', 'mushroom', 'organ', 'martialart', 'phobia', 'cat'],
+    10: ['vegetable', 'greekgod', 'typeface', 'deepsea', 'island', 'instrument', 'rock'],
+    11: ['bread', 'famoushorse', 'rowing', 'element', 'nflteam', 'tool', 'fruit'],
+    12: ['president', 'breakfast', 'horsebreed', 'oregon', 'fabric', 'programming', 'instrumentgenre'],
+    13: ['dance', 'bread', 'reptile', 'island', 'drunk', 'organ', 'gem'],
+    14: ['famoushorse', 'dessert', 'dog', 'mountain', 'color', 'bone', 'chessopening'],
+    15: ['console', 'beerstyle', 'cat', 'wonder', 'ology', 'shakespeare', 'mushroom'],
+    16: ['ship', 'cocktail', 'ocean', 'country', 'constellation', 'punctuation', 'knot'],
+    17: ['pixar', 'pasta', 'mammal', 'uscapital', 'architecture', 'rock', 'element'],
+    18: ['shoe', 'cheese', 'olympics-host', 'shape', 'fish', 'castle', 'language'],
+    19: ['carbrand', 'spice', 'instrument', 'tree', 'dinosaur', 'yoga', 'collective'],
+    20: ['disney', 'nut', 'insect', 'cryptid', 'currency', 'painter', 'cloud'],
+    21: ['cardgame', 'vegetable', 'unit', 'sport', 'tool', 'bird', 'typeface'],
+    22: ['boardgame', 'fruit', 'deepsea', 'river', 'beatles', 'flower', 'rowing'],
+    23: ['hat', 'sandwich', 'planetmoon', 'nflteam', 'phobia', 'greekgod', 'sauce'],
+    24: ['famoushorse', 'pasta', 'insect', 'language', 'shape', 'constellation', 'architecture'],
+    25: ['console', 'dessert', 'cat', 'river', 'tool', 'planetmoon', 'rock'],
+    26: ['president', 'cheese', 'ocean', 'country', 'phobia', 'bone', 'typeface'],
+    27: ['carbrand', 'fruit', 'bird', 'wonder', 'ology', 'beatles', 'tree'],
+    28: ['shoe', 'sauce', 'reptile', 'uscapital', 'organ', 'color', 'cryptid'],
+    29: ['ship', 'vegetable', 'horsebreed', 'currency', 'instrumentgenre', 'cloud', 'programming'],
+    30: ['disney', 'sandwich', 'olympics-host', 'drunk', 'mammal', 'knot', 'oregon'],
+    31: ['pixar', 'spice', 'shakespeare', 'flower', 'dinosaur', 'martialart', 'collective'],
+    32: ['hat', 'cocktail', 'dog', 'chessopening', 'island', 'instrument', 'mushroom'],
+    33: ['boardgame', 'nut', 'element', 'nflteam', 'punctuation', 'fish', 'castle'],
+    34: ['greekgod', 'breakfast', 'deepsea', 'mountain', 'painter', 'gem', 'rowing'],
+    35: ['dance', 'bread', 'unit', 'yoga', 'fabric', 'cardgame', 'beerstyle'],
+    36: ['nut', 'hat', 'fish', 'currency', 'collective', 'constellation', 'architecture'],
+    37: ['breakfast', 'pixar', 'horsebreed', 'oregon', 'fabric', 'programming', 'rock'],
+    38: ['spice', 'carbrand', 'ocean', 'mountain', 'ology', 'dinosaur', 'cryptid'],
+    39: ['cheese', 'president', 'bird', 'island', 'punctuation', 'shakespeare', 'tree'],
+    40: ['cocktail', 'boardgame', 'mammal', 'wonder', 'unit', 'nflteam', 'phobia'],
+    41: ['beerstyle', 'disney', 'insect', 'castle', 'river', 'instrument', 'mushroom'],
+    42: ['sauce', 'cardgame', 'element', 'olympics-host', 'color', 'cat', 'typeface'],
+  };
   function dailyPrompts(dayIndex) {
     if (PINNED[dayIndex]) return PINNED[dayIndex].map((id) => byId[id]).filter(Boolean);
     const ids = prompts.map((p) => p.id).sort();

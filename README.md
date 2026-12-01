@@ -24,7 +24,7 @@ Play: https://sammypars.github.io/Krillion/
 
 ## Files
 - `index.html`, `styles.css` — page and design
-- `js/prompts-a.js`, `js/prompts-b.js`, `js/prompts-c.js` — the answer bank (85 prompts, ~12,500 answers; part C is the niche pack)
+- `js/prompts-a.js` … `js/prompts-f.js` — the answer bank (115 prompts, ~20,000 answers; C is the niche pack, D everyday things, E the weird pack, F a bit of everything)
 - `js/bank.js` — answer matching (accents, plurals, typos) and daily prompt selection
 - `js/app.js` — daily/endless/practice flow, screens, history, badges, leaderboards, dive profile and share card
 - `js/logbook.js` — logbook, ranks/XP, Krill Tank, answer vault, dive archive
@@ -35,7 +35,7 @@ Play: https://sammypars.github.io/Krillion/
 - `supabase/schema.sql` — notes on the backend
 
 ## Adding prompts
-Add an object to either prompts file:
+Add an object to any prompts file (and list a new file in `index.html` and `sw.js`):
 ```js
 { id: 'unique-id', q: 'Name a …', cat: 'Food & drink',
   p: 'obvious;answers', c: 'the famous clever one', s: '…', r: '…', d: '…', k: 'the single rarest' }

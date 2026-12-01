@@ -1,10 +1,10 @@
 // Krillion service worker: the game works offline and installs to the home screen.
 // Same-origin files are served from cache and refreshed in the background, so a new
 // version shows up on the next visit. Leaderboard calls (Supabase) always go to the network.
-const CACHE = 'krillion-v2';
+const CACHE = 'krillion-v3';
 const CORE = [
   './', 'index.html', 'styles.css', 'retro.css', 'manifest.webmanifest',
-  'js/config.js', 'js/prompts-a.js', 'js/prompts-b.js', 'js/prompts-c.js', 'js/bank.js', 'js/net.js',
+  'js/config.js', 'js/prompts-a.js', 'js/prompts-b.js', 'js/prompts-c.js', 'js/prompts-d.js', 'js/prompts-e.js', 'js/prompts-f.js', 'js/bank.js', 'js/net.js',
   'js/fx.js', 'js/app.js', 'js/logbook.js', 'js/modes.js',
   'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/fonts/vt323.woff2', 'assets/fonts/silkscreen-400.woff2', 'assets/fonts/silkscreen-700.woff2',
